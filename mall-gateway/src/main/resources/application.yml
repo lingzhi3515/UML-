@@ -1,0 +1,90 @@
+server:
+  port: 9000
+
+spring:
+  application:
+    name: mall-gateway
+  cloud:
+    nacos:
+      discovery:
+        server-addr: localhost:8848
+        namespace: public
+        group: DEFAULT_GROUP
+
+    gateway:
+      # 启用服务发现（必须！）
+      discovery:
+        locator:
+          enabled: true
+          lower-case-service-id: true
+
+      # 路由规则
+      routes:
+        # 商品服务
+        - id: product-service-route
+          uri: lb://mall-product-service
+          predicates:
+            - Path=/api/product/**
+          filters:
+            - StripPrefix=1
+            - name: DedupeResponseHeader
+              args:
+                name: Access-Control-Allow-Origin
+                strategy: RETAIN_UNIQUE
+        id: merchant-route
+          uri: lb://mall-user-service  # 转发到用户服务
+          predicates:
+            - Path=/merchant/**  # 匹配 /merchant 开头的请求
+          filters:
+
+          # 用户服务
+        - id: user-service-route
+          uri: lb://mall-user-service
+          predicates:
+            - Path=/api/user/**
+          filters:
+            - StripPrefix=1
+            - name: DedupeResponseHeader
+              args:
+                name: Access-Control-Allow-Origin
+                strategy: RETAIN_UNIQUE
+
+        # 购物车服务
+        - id: cart-service-route
+          uri: lb://mall-user-service
+          predicates:
+            - Path=/api/cart/**
+          filters:
+            - StripPrefix=1
+            - name: DedupeResponseHeader
+              args:
+                name: Access-Control-Allow-Origin
+                strategy: RETAIN_UNIQUE
+
+      # 跨域配置（正确的格式）
+      globalcors:
+        cors-configurations:
+          '[/**]':
+            allowed-origins:
+              - "http://localhost:8080"
+              - "http://127.0.0.1:8080"
+            allowed-methods:
+              - GET
+              - POST
+              - PUT
+              - DELETE
+              - OPTIONS  # 必须包含 OPTIONS！
+              - HEAD
+              - PATCH
+            allowed-headers:
+              - "*"
+            allow-credentials: true
+            max-age: 3600
+
+# 日志配置（调试用）
+logging:
+  level:
+    org.springframework.cloud.gateway: DEBUG
+    reactor.netty.http.client: DEBUG
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
