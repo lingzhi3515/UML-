@@ -1,0 +1,42 @@
+### 测试网关根路径
+GET http://localhost:8080/
+
+### 测试用户服务健康检查
+GET http://localhost:8080/api/user/health
+
+### 测试商品服务健康检查
+GET http://localhost:8080/api/product/health
+
+### 测试商品列表
+GET http://localhost:8080/api/product/list
+
+### 测试商品详情（ID=1）
+GET http://localhost:8080/api/product/1
+
+### 测试用户详情（ID=1）
+GET http://localhost:8080/api/user/1
+
+### 测试用户登录
+POST http://localhost:8080/api/user/login
+Content-Type: application/json
+
+{
+  "username": "student",
+  "password": "123456"
+}
+
+### 测试添加商品到购物车（需要先登录获取userId）
+POST http://localhost:8080/api/cart/add
+Content-Type: application/json
+
+{
+  "userId": 1,
+  "productId": 1,
+  "num": 2
+}
+
+### 测试查看购物车
+GET http://localhost:8080/api/cart/list?userId=1
+
+### 测试删除购物车商品（需要先有购物车记录）
+DELETE http://localhost:8080/api/cart/remove?userId=1&cartId=1

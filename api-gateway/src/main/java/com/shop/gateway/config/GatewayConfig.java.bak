@@ -1,0 +1,29 @@
+package com.shop.gateway.config;
+
+import org.springframework.cloud.gateway.route.RouteLocator;
+import org.springframework.cloud.gateway.route.builder.RouteLocatorBuilder;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+/**
+ * 网关路由配置（代码方式，作为application.yml的补充）
+ */
+@Configuration
+public class GatewayConfig {
+
+    /**
+     * 代码方式配置路由
+     */
+    @Bean
+    public RouteLocator customRouteLocator(RouteLocatorBuilder builder) {
+        return builder.routes()
+                // 示例：添加一个直接的路由
+                .route("direct_route", r -> r
+                        .path("/api/test/**")
+                        .filters(f -> f
+                                .stripPrefix(1)
+                                .addResponseHeader("X-Custom-Header", "Gateway"))
+                        .uri("http://httpbin.org:80"))
+                .build();
+    }
+}

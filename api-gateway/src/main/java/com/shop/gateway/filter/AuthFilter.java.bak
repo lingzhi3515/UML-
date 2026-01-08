@@ -1,0 +1,121 @@
+package com.shop.gateway.filter;
+
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.cloud.gateway.filter.GatewayFilter;
+import org.springframework.cloud.gateway.filter.GatewayFilterChain;
+import org.springframework.cloud.gateway.filter.factory.AbstractGatewayFilterFactory;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.server.reactive.ServerHttpRequest;
+import org.springframework.stereotype.Component;
+import org.springframework.util.StringUtils;
+import org.springframework.web.server.ServerWebExchange;
+import reactor.core.publisher.Mono;
+
+import java.util.Arrays;
+import java.util.List;
+
+/**
+ * 认证过滤器（简化版）
+ * 实际项目应该使用JWT验证
+ */
+@Slf4j
+@Component
+public class AuthFilter extends AbstractGatewayFilterFactory<AuthFilter.Config> {
+
+    // 不需要认证的路径
+    private static final List<String> WHITE_LIST = Arrays.asList(
+            "/api/user/login",
+            "/api/user/health",
+            "/api/product/list",
+            "/api/product/page",
+            "/api/product/health",
+            "/actuator/health"
+    );
+
+    public AuthFilter() {
+        super(Config.class);
+    }
+
+    @Override
+    public GatewayFilter apply(Config config) {
+        return (exchange, chain) -> {
+            ServerHttpRequest request = exchange.getRequest();
+            String path = request.getPath().value();
+
+            // 检查是否在白名单中
+            if (isWhiteList(path)) {
+                return chain.filter(exchange);
+            }
+
+            // 简化版：检查是否有token参数
+            String token = request.getHeaders().getFirst("token");
+            if (!StringUtils.hasText(token)) {
+                // 尝试从查询参数获取
+                token = request.getQueryParams().getFirst("token");
+            }
+
+            if (!StringUtils.hasText(token)) {
+                log.warn("请求被拒绝 - 路径: {}, 原因: 缺少token", path);
+
+                // 返回未授权响应
+                exchange.getResponse().setStatusCode(HttpStatus.UNAUTHORIZED);
+                return exchange.getResponse().setComplete();
+            }
+
+            // 简化版：验证token格式（实际应该验证JWT）
+            if (!isValidToken(token)) {
+                log.warn("请求被拒绝 - 路径: {}, 原因: token无效", path);
+
+                exchange.getResponse().setStatusCode(HttpStatus.UNAUTHORIZED);
+                return exchange.getResponse().setComplete();
+            }
+
+            // 将用户ID添加到请求头（简化版）
+            String userId = extractUserIdFromToken(token);
+            if (StringUtils.hasText(userId)) {
+                ServerHttpRequest newRequest = request.mutate()
+                        .header("X-User-Id", userId)
+                        .build();
+                exchange = exchange.mutate().request(newRequest).build();
+            }
+
+            log.info("请求通过认证 - 路径: {}, 用户ID: {}", path, userId);
+            return chain.filter(exchange);
+        };
+    }
+
+    private boolean isWhiteList(String path) {
+        return WHITE_LIST.stream().anyMatch(path::startsWith);
+    }
+
+    private boolean isValidToken(String token) {
+        // 简化版：检查token格式（实际应该验证JWT签名）
+        return token != null && token.contains("_");
+    }
+
+    private String extractUserIdFromToken(String token) {
+        // 简化版：从token中提取用户ID
+        // token格式：userId_timestamp
+        if (token != null && token.contains("_")) {
+            return token.split("_")[0];
+        }
+        return null;
+    }
+
+    @Override
+    public List<String> shortcutFieldOrder() {
+        return Arrays.asList("enabled");
+    }
+
+    public static class Config {
+        private boolean enabled;
+
+        public boolean isEnabled() {
+            return enabled;
+        }
+
+        public void setEnabled(boolean enabled) {
+            this.enabled = enabled;
+        }
+    }
+}
