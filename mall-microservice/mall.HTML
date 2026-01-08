@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>商城系统</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+</head>
+<body class="bg-gray-100">
+    <!-- 导航栏 -->
+    <nav class="bg-blue-600 text-white shadow-md">
+        <div class="container mx-auto px-4 py-3 flex justify-between items-center">
+            <div class="text-xl font-bold">商城系统</div>
+            <div class="flex space-x-4">
+                <button id="productListBtn" class="hover:bg-blue-700 px-2 py-1 rounded"><i class="fa fa-shopping-bag"></i> 商品</button>
+                <button id="cartBtn" class="hover:bg-blue-700 px-2 py-1 rounded hidden"><i class="fa fa-shopping-cart"></i> 购物车 <span id="cartCount" class="bg-red-500 rounded-full px-1 text-xs">0</span></button>
+                <button id="loginBtn" class="hover:bg-blue-700 px-2 py-1 rounded"><i class="fa fa-user"></i> 登录</button>
+                <button id="logoutBtn" class="hover:bg-blue-700 px-2 py-1 rounded hidden"><i class="fa fa-sign-out"></i> 退出</button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- 主内容区 -->
+    <main class="container mx-auto px-4 py-6">
+        <!-- 登录表单 -->
+        <div id="loginForm" class="max-w-md mx-auto bg-white p-6 rounded shadow-md">
+            <h2 class="text-2xl font-bold mb-4 text-center">用户登录</h2>
+            <div class="mb-4">
+                <label class="block text-gray-700 mb-2" for="username">用户名</label>
+                <input type="text" id="username" class="w-full px-3 py-2 border border-gray-300 rounded" placeholder="请输入用户名">
+            </div>
+            <div class="mb-6">
+                <label class="block text-gray-700 mb-2" for="password">密码</label>
+                <input type="password" id="password" class="w-full px-3 py-2 border border-gray-300 rounded" placeholder="请输入密码">
+            </div>
+            <button id="doLoginBtn" class="w-full bg-blue-600 text-white py-2 px-4 rounded hover:bg-blue-700">登录</button>
+            <p id="loginMsg" class="text-red-500 text-center mt-4"></p>
+        </div>
+
+        <!-- 商品列表 -->
+        <div id="productList" class="hidden">
+            <h2 class="text-2xl font-bold mb-6 text-center">商品列表</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <!-- 商品卡片将通过JS动态生成 -->
+            </div>
+        </div>
+
+        <!-- 商品详情 -->
+        <div id="productDetail" class="hidden bg-white p-6 rounded shadow-md">
+            <button id="backToListBtn" class="mb-4 text-blue-600 hover:underline"><i class="fa fa-arrow-left"></i> 返回列表</button>
+            <div class="flex flex-col md:flex-row gap-6">
+                <div class="md:w-1/2">
+                    <img id="detailImage" src="" alt="商品图片" class="w-full h-64 object-cover rounded">
+                </div>
+                <div class="md:w-1/2">
+                    <h2 id="detailName" class="text-2xl font-bold mb-2"></h2>
+                    <p id="detailPrice" class="text-red-600 text-xl mb-4"></p>
+                    <p id="detailDescription" class="text-gray-700 mb-6"></p>
+                    <p id="detailStock" class="text-gray-600 mb-6"></p>
+                    <div class="flex items-center mb-6">
+                        <button id="decreaseNum" class="bg-gray-200 px-3 py-1 rounded">-</button>
+                        <input type="number" id="buyNum" value="1" min="1" class="mx-2 w-16 text-center">
+                        <button id="increaseNum" class="bg-gray-200 px-3 py-1 rounded">+</button>
+                    </div>
+                    <button id="addToCartBtn" class="bg-blue-600 text-white py-2 px-6 rounded hover:bg-blue-700">加入购物车</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 购物车 -->
+        <div id="cartPage" class="hidden">
+            <h2 class="text-2xl font-bold mb-6 text-center">我的购物车</h2>
+            <div class="bg-white rounded shadow-md overflow-hidden">
+                <table class="min-w-full">
+                    <thead class="bg-gray-100">
+                        <tr>
+                            <th class="py-3 px-4 text-left">商品名称</th>
+                            <th class="py-3 px-4 text-left">单价</th>
+                            <th class="py-3 px-4 text-left">数量</th>
+                            <th class="py-3 px-4 text-left">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="cartItems">
+                        <!-- 购物车项目将通过JS动态生成 -->
+                    </tbody>
+                </table>
+                <div id="emptyCart" class="py-10 text-center text-gray-500 hidden">
+                    购物车是空的，快去添加商品吧！
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        // 基础配置
+        const API_BASE_URL = 'http://127.0.0.1:9000/api';
+        let currentUser = null;
+        let currentProductId = null;
+
+        // DOM元素
+        const loginForm = document.getElementById('loginForm');
+        const productList = document.getElementById('productList');
+        const productDetail = document.getElementById('productDetail');
+        const cartPage = document.getElementById('cartPage');
+        const emptyCart = document.getElementById('emptyCart');
+        const cartCount = document.getElementById('cartCount');
+
+        // 页面加载时检查登录状态
+        document.addEventListener('DOMContentLoaded', () => {
+            checkLoginStatus();
+            loadProducts();
+        });
+
+        // 检查登录状态
+        function checkLoginStatus() {
+            const user = localStorage.getItem('user');
+            if (user) {
+                currentUser = JSON.parse(user);
+                updateUIAfterLogin();
+            } else {
+                showSection(loginForm);
+            }
+        }
+
+        // 登录成功后更新UI
+        function updateUIAfterLogin() {
+            document.getElementById('loginBtn').classList.add('hidden');
+            document.getElementById('logoutBtn').classList.remove('hidden');
+            document.getElementById('cartBtn').classList.remove('hidden');
+            showSection(productList);
+            loadCartCount();
+        }
+
+        // 显示指定区域，隐藏其他区域
+        function showSection(section) {
+            [loginForm, productList, productDetail, cartPage].forEach(el => {
+                el.classList.add('hidden');
+            });
+            section.classList.remove('hidden');
+        }
+
+        // 登录按钮事件
+        document.getElementById('doLoginBtn').addEventListener('click', async () => {
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+            
+            try {
+                const response = await fetch(`${API_BASE_URL}/user/login?username=${username}&password=${password}`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    }
+                });
+                
+                const result = await response.json();
+                if (result.code === 200) {
+                    localStorage.setItem('user', JSON.stringify(result.data));
+                    currentUser = result.data;
+                    updateUIAfterLogin();
+                } else {
+                    document.getElementById('loginMsg').textContent = result.msg;
+                }
+            } catch (error) {
+                console.error('登录失败:', error);
+                document.getElementById('loginMsg').textContent = '登录失败，请重试';
+            }
+        });
+
+        // 退出登录按钮事件
+        document.getElementById('logoutBtn').addEventListener('click', () => {
+            localStorage.removeItem('user');
+            currentUser = null;
+            document.getElementById('loginBtn').classList.remove('hidden');
+            document.getElementById('logoutBtn').classList.add('hidden');
+            document.getElementById('cartBtn').classList.add('hidden');
+            showSection(loginForm);
+        });
+
+        // 加载商品列表
+        async function loadProducts() {
+            try {
+                const response = await fetch(`${API_BASE_URL}/product/list`);
+                const result = await response.json();
+                
+                if (result.code === 200) {
+                    const productGrid = productList.querySelector('.grid');
+                    productGrid.innerHTML = '';
+                    
+                    result.data.forEach(product => {
+                        const productCard = document.createElement('div');
+                        productCard.className = 'bg-white rounded shadow-md overflow-hidden hover:shadow-lg transition-shadow';
+                        productCard.innerHTML = `
+                            <img src="${product.image || 'https://picsum.photos/400/300'}" alt="${product.name}" class="w-full h-48 object-cover">
+                            <div class="p-4">
+                                <h3 class="font-bold text-lg mb-2">${product.name}</h3>
+                                <p class="text-gray-600 text-sm mb-2 line-clamp-2">${product.description || '无描述'}</p>
+                                <div class="flex justify-between items-center">
+                                    <span class="text-red-600 font-bold">¥${product.price}</span>
+                                    <button class="view-product-btn bg-blue-600 text-white px-3 py-1 rounded text-sm" data-id="${product.id}">查看详情</button>
+                                </div>
+                            </div>
+                        `;
+                        productGrid.appendChild(productCard);
+                    });
+
+                    // 绑定查看详情事件
+                    document.querySelectorAll('.view-product-btn').forEach(btn => {
+                        btn.addEventListener('click', () => {
+                            loadProductDetail(btn.dataset.id);
+                        });
+                    });
+                }
+            } catch (error) {
+                console.error('加载商品失败:', error);
+            }
+        }
+
+        // 加载商品详情
+        async function loadProductDetail(id) {
+            currentProductId = id;
+            try {
+                const response = await fetch(`${API_BASE_URL}/product/${id}`);
+                const result = await response.json();
+                
+                if (result.code === 200) {
+                    const product = result.data;
+                    document.getElementById('detailName').textContent = product.name;
+                    document.getElementById('detailPrice').textContent = `¥${product.price}`;
+                    document.getElementById('detailDescription').textContent = product.description || '无描述';
+                    document.getElementById('detailStock').textContent = `库存: ${product.stock || 0}`;
+                    document.getElementById('detailImage').src = product.image || 'https://picsum.photos/600/400';
+                    document.getElementById('buyNum').value = 1;
+                    
+                    showSection(productDetail);
+                }
+            } catch (error) {
+                console.error('加载商品详情失败:', error);
+            }
+        }
+
+        // 返回商品列表按钮事件
+        document.getElementById('backToListBtn').addEventListener('click', () => {
+            showSection(productList);
+        });
+
+        // 数量增减按钮事件
+        document.getElementById('decreaseNum').addEventListener('click', () => {
+            const numInput = document.getElementById('buyNum');
+            if (numInput.value > 1) {
+                numInput.value = parseInt(numInput.value) - 1;
+            }
+        });
+
+        document.getElementById('increaseNum').addEventListener('click', () => {
+            const numInput = document.getElementById('buyNum');
+            numInput.value = parseInt(numInput.value) + 1;
+        });
+
+        // 加入购物车按钮事件
+        document.getElementById('addToCartBtn').addEventListener('click', async () => {
+    if (!currentUser) {
+        alert('请先登录');
+        return;
+    }
+
+    const num = parseInt(document.getElementById('buyNum').value);
+    // 新增：从商品详情DOM中获取name和price
+    const productName = document.getElementById('detailName').textContent;
+    const price = parseFloat(document.getElementById('detailPrice').textContent.replace('¥', ''));
+    
+    try {
+        const response = await fetch(`${API_BASE_URL}/cart/add`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                userId: currentUser.id,
+                productId: currentProductId,
+                productName: productName,  // 补充
+                price: price,              // 补充
+                num: num
+            })
+        });
+        
+        const result = await response.json();
+        if (result.code === 200) {
+            alert('添加成功');
+            loadCartCount();
+        } else {
+            alert('添加失败: ' + result.msg);
+        }
+    } catch (error) {
+        console.error('添加购物车失败:', error);
+        alert('添加失败，请重试');
+    }
+});
+
+        // 购物车按钮事件
+        document.getElementById('cartBtn').addEventListener('click', loadCartItems);
+
+        // 加载购物车数量
+        async function loadCartCount() {
+            if (!currentUser) return;
+            
+            try {
+                const response = await fetch(`${API_BASE_URL}/cart/list?userId=${currentUser.id}`);
+                const result = await response.json();
+                
+                if (result.code === 200) {
+                    cartCount.textContent = result.data.length;
+                }
+            } catch (error) {
+                console.error('加载购物车数量失败:', error);
+            }
+        }
+
+        // 加载购物车项目
+        // 加载购物车项目
+async function loadCartItems() {
+    if (!currentUser) return;
+    
+    try {
+        const response = await fetch(`${API_BASE_URL}/cart/list?userId=${currentUser.id}`);
+        const result = await response.json();
+        
+        if (result.code === 200) {
+            const cartItems = document.getElementById('cartItems');
+            cartItems.innerHTML = '';
+            
+            if (result.data.length === 0) {
+                emptyCart.classList.remove('hidden');
+            } else {
+                emptyCart.classList.add('hidden');
+                
+                result.data.forEach(item => {
+                    const tr = document.createElement('tr');
+                    tr.className = 'border-b border-gray-200';
+                    tr.innerHTML = `
+                        <td class="py-3 px-4">${item.productName || '未知商品'}</td>
+                        <td class="py-3 px-4">¥${item.price}</td>
+                        <td class="py-3 px-4">${item.num}</td>
+                        <td class="py-3 px-4">
+                            <!-- 关键修改：使用 toString() 确保ID为字符串 -->
+                            <button class="delete-cart-item text-red-600 hover:text-red-800" data-id="${item.id.toString()}">
+                                <i class="fa fa-trash"></i> 删除
+                            </button>
+                        </td>
+                    `;
+                    cartItems.appendChild(tr);
+                });
+
+                // 绑定删除购物车项目事件
+                document.querySelectorAll('.delete-cart-item').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        deleteCartItem(btn.dataset.id);
+                    });
+                });
+            }
+            
+            showSection(cartPage);
+        }
+    } catch (error) {
+        console.error('加载购物车失败:', error);
+    }
+}
+
+        // 删除购物车项目
+        async function deleteCartItem(id) {
+            if (!confirm('确定要删除吗？')) return;
+            
+            try {
+                const response = await fetch(`${API_BASE_URL}/cart/${id}`, {
+                    method: 'DELETE'
+                });
+                
+                const result = await response.json();
+                if (result.code === 200) {
+                    loadCartItems();
+                    loadCartCount();
+                } else {
+                    alert('删除失败: ' + result.msg);
+                }
+            } catch (error) {
+                console.error('删除购物车项目失败:', error);
+                alert('删除失败，请重试');
+            }
+        }
+
+        // 商品列表按钮事件
+        document.getElementById('productListBtn').addEventListener('click', () => {
+            if (currentUser) {
+                showSection(productList);
+            } else {
+                showSection(loginForm);
+            }
+        });
+    </script>
+</body>
+</html>
